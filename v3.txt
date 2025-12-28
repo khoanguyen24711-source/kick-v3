@@ -1,0 +1,76 @@
+#include <LovyanGFX.hpp>
+
+class LGFX_Config : public lgfx::LGFX_Device {
+  lgfx::Panel_ST7796  _panel_instance;
+  lgfx::Bus_SPI       _bus_instance;
+  lgfx::Light_PWM     _light_instance;
+  lgfx::Touch_XPT2046 _touch_instance;
+public:
+  LGFX_Config() {
+    {
+      auto cfg = _bus_instance.config();
+      cfg.spi_host = VSPI_HOST; cfg.spi_mode = 0; cfg.freq_write = 40000000;
+      cfg.pin_sclk = 14; cfg.pin_mosi = 13; cfg.pin_miso = 12; cfg.pin_dc = 2;  
+      _bus_instance.config(cfg); _panel_instance.setBus(&_bus_instance);
+    }
+    {
+      auto cfg = _panel_instance.config();
+      cfg.pin_cs = 15; cfg.pin_rst = -1; cfg.panel_width = 320; cfg.panel_height = 480;
+      _panel_instance.config(cfg);
+    }
+    {
+      auto cfg = _light_instance.config();
+      cfg.pin_bl = 27; // 27番固定
+      _light_instance.config(cfg); _panel_instance.setLight(&_light_instance);
+    }
+    {
+      auto cfg = _touch_instance.config();
+      cfg.pin_cs = 33; // Surenoo 4.0のタッチCSは33番
+      cfg.bus_shared = true; 
+      _touch_instance.config(cfg); _panel_instance.setTouch(&_touch_instance);
+    }
+    setPanel(&_panel_instance);
+  }
+};
+
+LGFX_Config lcd;
+
+void drawMainMenu() {
+  lcd.fillScreen(TFT_BLACK);
+  lcd.fillRect(0, 0, 480, 40, TFT_BLUE);
+  lcd.setTextColor(TFT_WHITE); lcd.setTextSize(2);
+  lcd.setCursor(10, 10); lcd.println("DEBUG: TOUCH THE BUTTON");
+
+  // ボタン
+  lcd.drawRoundRect(50, 100, 180, 80, 10, TFT_GREEN);
+  lcd.setCursor(70, 130); lcd.println("BLOBMAN KICK");
+}
+
+void setup() {
+  lcd.init();
+  lcd.setRotation(1); 
+  drawMainMenu();
+}
+
+void loop() {
+  uint16_t x, y;
+  if (lcd.getTouch(&x, &y)) {
+    // 触った場所をリアルタイムで表示（デバッグ）
+    lcd.fillRect(0, 45, 150, 40, TFT_BLACK); // 前の数字を消す
+    lcd.setCursor(10, 50);
+    lcd.setTextColor(TFT_YELLOW);
+    lcd.setTextSize(2);
+    lcd.printf("X:%d Y:%d", x, y);
+
+    // 暫定的な判定範囲（ここがズレている可能性大！）
+    if (x > 50 && x < 230 && y > 100 && y < 180) {
+      lcd.fillScreen(TFT_RED);
+      lcd.setTextColor(TFT_YELLOW);
+      lcd.setTextSize(10);
+      lcd.setCursor(60, 110);
+      lcd.println("KICK!!");
+      delay(2000);
+      drawMainMenu();
+    }
+  }
+}
